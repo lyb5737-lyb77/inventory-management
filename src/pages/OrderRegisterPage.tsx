@@ -8,7 +8,7 @@ import {
 } from '../storage';
 import { readBitmallOrderExcel, exportOrdersExcel, ParsedOrderRow } from '../services/excelService';
 import { sendOutboundEmail } from '../services/email';
-import { todayKst } from '../utils/date';
+import { todayKst, nowKstStamp } from '../utils/date';
 
 const HQ_NAME = '비트본사';
 
@@ -233,7 +233,7 @@ export default function OrderRegisterPage() {
         setLoading(true);
         setBusyMsg('주문 등록 중...');
         setError(null);
-        const batchId = `B${new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14)}`;
+        const batchId = `B${nowKstStamp()}`;
         const newlyRegistered: string[] = [];
 
         try {

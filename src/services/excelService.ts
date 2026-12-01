@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx';
 import ExcelJS from 'exceljs';
 import { Rental, Order, Item } from '../types';
+import { todayKst } from '../utils/date';
 
 // 비트몰(닥터비트 온라인몰) 자재 출고 신청서 파싱
 // 양식: 1행 제목, 2행 기준일, 3행 헤더(출고일자/거래처코드/거래처명/품번/품명/출고수량/매출단가/결제구분/이메일주소/연락처/배송처...), 4행~ 데이터, 마지막 합계행
@@ -396,7 +397,6 @@ export const exportRentalExcel = (rentals: Rental[]) => {
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, '임대현황');
 
-    const date = new Date();
-    const dateString = date.toISOString().slice(0, 10).replace(/-/g, '');
+    const dateString = todayKst().replace(/-/g, '');
     XLSX.writeFile(workbook, `임대현황_${dateString}.xlsx`);
 };

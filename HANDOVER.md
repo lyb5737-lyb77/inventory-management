@@ -177,7 +177,12 @@ UI 페이지
 ### 6.4 날짜 처리 규칙 (⚠️ KST)
 - 거래/주문 날짜는 문자열(`YYYY-MM-DD`)로 저장하며, **오늘 날짜는 반드시 [src/utils/date.ts](src/utils/date.ts)의 `todayKst()`** 를 사용합니다.
 - `new Date().toISOString()`은 UTC 기준이라 한국시간 0~9시에 하루 전 날짜가 나옵니다. 입출고 조회에서 누락되는 원인이었으므로 날짜 기본값에는 쓰지 않습니다.
-- 장비 구입일 기본값(`EquipmentPage.tsx`)에는 아직 `toISOString()` 패턴이 남아 있습니다.
+- 날짜·시간은 모두 `date.ts` 헬퍼로 만듭니다. PC 시간대 설정과 관계없이 항상 한국 시간이 나옵니다.
+  - `todayKst()` 오늘 날짜, `nowKstStamp()` 파일명·주문 배치번호용 `YYYYMMDDHHmmss`
+  - `formatKstDateTime()` 저장된 시각을 `YYYY-MM-DD HH:mm`으로 표시
+  - `addMonthsToDate()`, `lastDayOfMonth()` 조회 기간 계산
+- 예외로 장비 변경 이력의 `ChangeDate`는 시점이 정확히 남도록 UTC ISO 문자열(`...Z`)로 저장하고, 화면에서만 KST로 바꿔 보여줍니다.
+- 주문 배치번호(`B…`)는 2026-12 변경 전에는 UTC 기준으로 만들어졌습니다. 정렬 순서에는 영향이 없습니다.
 
 ---
 
@@ -286,7 +291,7 @@ BIT_management/
 │  │  ├─ vaultCrypto.ts           # 업무 계정 비밀번호 암호화(AES-256-GCM)
 │  │  └─ excelService.ts          # 엑셀 입출력 (주문 파싱/월 다운로드 등)
 │  ├─ utils/
-│  │  └─ date.ts                  # todayKst() — KST 기준 날짜
+│  │  └─ date.ts                  # todayKst() 등 — KST 기준 날짜·시간 헬퍼
 │  ├─ constants/
 │  │  ├─ menus.ts                 # 메뉴/라우트 정의
 │  │  └─ roomData.ts              # 호실 면적표

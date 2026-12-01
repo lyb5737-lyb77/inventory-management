@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import Layout from '../components/Layout';
 import { MENUS } from '../constants/menus';
 import { usePermission } from '../auth/usePermission';
+import { todayKst, addMonthsToDate, kstDateTime } from '../utils/date';
 
 export default function HomePage() {
     const navigate = useNavigate();
@@ -13,13 +14,14 @@ export default function HomePage() {
         if (!alertShown && isReady && canAccess('rental')) {
             const checkContractExpiry = () => {
                 const rentals = JSON.parse(localStorage.getItem('rental_data') || '[]');
-                const today = new Date();
-                const threeMonthsLater = new Date();
-                threeMonthsLater.setMonth(today.getMonth() + 3);
+                const today = todayKst();
+                const threeMonthsLater = addMonthsToDate(today, 3);
 
                 const expiringContracts = rentals.filter((r: any) => {
                     if (!r.contractEndDate) return false;
-                    const endDate = new Date(r.contractEndDate);
+                    const parsed = new Date(r.contractEndDate);
+                    if (isNaN(parsed.getTime())) return false;
+                    const endDate = kstDateTime(parsed).slice(0, 10);
                     return endDate >= today && endDate <= threeMonthsLater;
                 });
 

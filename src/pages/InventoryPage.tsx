@@ -3,7 +3,7 @@ import Layout from '../components/Layout';
 import { Item, Transaction, Warehouse } from '../types';
 import { getItems, addTransaction, getTransactionsByDateRange, getWarehouses } from '../storage';
 import * as XLSX from 'xlsx';
-import { todayKst } from '../utils/date';
+import { todayKst, addMonthsToDate, lastDayOfMonth } from '../utils/date';
 
 export default function InventoryPage() {
     const [items, setItems] = useState<Item[]>([]);
@@ -30,21 +30,12 @@ export default function InventoryPage() {
         remarks: '',
     });
 
-    // 날짜 포맷팅 헬퍼
-    const formatDate = (date: Date) => {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    };
-
     // 검색 폼
     const [searchForm, setSearchForm] = useState(() => {
-        const today = new Date();
-        const lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+        const today = todayKst();
         return {
-            startDate: formatDate(today),
-            endDate: formatDate(lastDay),
+            startDate: today,
+            endDate: lastDayOfMonth(today),
         };
     });
 
@@ -153,13 +144,10 @@ export default function InventoryPage() {
     };
 
     const handlePeriodSelect = (months: number) => {
-        const today = new Date();
-        const endDate = formatDate(today);
-        const startDate = new Date(today);
-        startDate.setMonth(today.getMonth() - months);
+        const endDate = todayKst();
 
         setSearchForm({
-            startDate: formatDate(startDate),
+            startDate: addMonthsToDate(endDate, -months),
             endDate: endDate
         });
         setSelectedPeriod(months);
@@ -186,7 +174,7 @@ export default function InventoryPage() {
         const ws = XLSX.utils.json_to_sheet(stockData);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "현재고현황");
-        XLSX.writeFile(wb, `현재고현황_${new Date().toISOString().split('T')[0]}.xlsx`);
+        XLSX.writeFile(wb, `현재고현황_${todayKst()}.xlsx`);
     };
 
     const handleDownloadHistoryExcel = () => {

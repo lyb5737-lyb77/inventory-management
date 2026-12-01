@@ -4,7 +4,7 @@ import Layout from '../components/Layout';
 import { Equipment, ProductGroup, EquipmentLog } from '../types';
 import { getEquipments, addEquipment, updateEquipment, deleteEquipment, getProductGroups, getEquipmentLogs, addEquipmentLog } from '../storage';
 import { QRCodeCanvas } from 'qrcode.react';
-import { format } from 'date-fns';
+import { todayKst, nowKstStamp, formatKstDateTime } from '../utils/date';
 import * as xlsx from 'xlsx';
 
 export default function EquipmentPage() {
@@ -24,7 +24,7 @@ export default function EquipmentPage() {
         managementNumber: '',
         serialNumber: '',
         userName: '',
-        purchaseDate: new Date().toISOString().split('T')[0],
+        purchaseDate: todayKst(),
         price: '',
         vendor: '',
         status: '정상',
@@ -164,10 +164,9 @@ export default function EquipmentPage() {
 
     // 자동 채번 (관리번호)
     const handleGenerateManagementNumber = () => {
-        const dateStr = formData.purchaseDate || new Date().toISOString().split('T')[0];
-        const dateObj = new Date(dateStr);
-        const year = String(dateObj.getFullYear()).slice(-2);
-        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const dateStr = /^\d{4}-\d{2}/.test(formData.purchaseDate) ? formData.purchaseDate : todayKst();
+        const year = dateStr.slice(2, 4);
+        const month = dateStr.slice(5, 7);
         const prefix = `BIT${year}${month}`;
 
         // 현재 동일 접두사를 가진 장비들 필터링
@@ -352,7 +351,8 @@ export default function EquipmentPage() {
         const wb = xlsx.utils.book_new();
         xlsx.utils.book_append_sheet(wb, ws, "장비목록");
 
-        const timestamp = format(new Date(), 'yyyyMMdd_HHmm');
+        const stamp = nowKstStamp();
+        const timestamp = `${stamp.slice(0, 8)}_${stamp.slice(8, 12)}`;
         xlsx.writeFile(wb, `장비관리목록_${timestamp}.xlsx`);
     };
 
@@ -387,11 +387,7 @@ export default function EquipmentPage() {
     };
 
     const formatDate = (isoString: string) => {
-        try {
-            return format(new Date(isoString), 'yyyy-MM-dd HH:mm');
-        } catch (e) {
-            return isoString;
-        }
+        return formatKstDateTime(isoString);
     };
 
     return (
