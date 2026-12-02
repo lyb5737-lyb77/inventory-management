@@ -75,13 +75,16 @@ const FIXED_COLS: Record<number, string> = {
     26: '3100',  // 프로젝트코드
 };
 
-// 매출금액·부가세. 업로드 원본 값이 있으면 그대로 쓰고, 없으면(기존·개별입력 주문) 비트몰처럼
-// 부가세 포함 합계를 10원 단위로 맞춘 뒤 역산한다. 예) 25,455원 → 합계 28,000원, 부가세 2,545원
-const orderSalesFigures =(o: Order): { salesAmount: number; vat: number } => {
+// 매출금액·부가세. 업로드 원본 값이 있으면 그대로 쓴다.
+// 없으면(기존·개별입력 주문) 단가가 10원 단위 부가세 포함가에서 역산된 값일 때만 비트몰처럼
+// 포함가 기준으로 계산하고(25,455원 → 포함가 28,000원, 부가세 2,545원), 그 외에는 매출금액 × 10% 반올림.
+const orderSalesFigures = (o: Order): { salesAmount: number; vat: number } => {
     if (o.salesAmount !== undefined && o.vat !== undefined) return { salesAmount: o.salesAmount, vat: o.vat };
     const salesAmount = o.quantity * o.salesUnitPrice;
-    const total = Math.round((salesAmount * 11) / 100) * 10; // 매출금액 × 1.1 을 10원 단위 반올림 (정수 연산)
-    return { salesAmount, vat: total - salesAmount };
+    const unitWithVat = Math.round((o.salesUnitPrice * 11) / 100) * 10; // 단가 × 1.1 을 10원 단위로 (정수 연산)
+    const isBackCalculated = Math.round((unitWithVat * 10) / 11) === o.salesUnitPrice;
+    const vat = isBackCalculated ? unitWithVat * o.quantity - salesAmount : Math.round(salesAmount * 0.1);
+    return { salesAmount, vat };
 };
 
 export const exportOrdersExcel = async (orders: Order[], yearMonth: string, items: Item[] = []): Promise<void> => {
