@@ -70,9 +70,9 @@ export default function OrderRegisterPage() {
     } | null>(null);
     const [resolveInputs, setResolveInputs] = useState<Record<number, string>>({});
 
-    // 품번 수정 모달 (잘못 등록된 주문의 품번 정정)
+    // 주문 수정 모달 (잘못 등록된 주문의 품번·수량 정정)
     const [correctingOrder, setCorrectingOrder] = useState<Order | null>(null);
-    const [correctForm, setCorrectForm] = useState({ partNumber: '', productName: '' });
+    const [correctForm, setCorrectForm] = useState({ partNumber: '', productName: '', quantity: '' });
 
     useEffect(() => {
         loadData();
@@ -492,10 +492,10 @@ export default function OrderRegisterPage() {
         }
     };
 
-    // 품번 수정 모달 열기
+    // 주문 수정 모달 열기
     const openCorrectModal = (order: Order) => {
         setCorrectingOrder(order);
-        setCorrectForm({ partNumber: order.partNumber, productName: order.productName });
+        setCorrectForm({ partNumber: order.partNumber, productName: order.productName, quantity: String(order.quantity) });
         setError(null);
     };
 
@@ -504,80 +504,97 @@ export default function OrderRegisterPage() {
         setCorrectForm(prev => ({ ...prev, partNumber: pn, productName: it ? it.name : prev.productName }));
     };
 
-    // 품번 정정 저장. 미처리 건은 단순 정정, 출고완료 건은 재고까지 자동 보정
-    // (잘못 나간 품목은 입고로 복원 + 올바른 품목을 동일 창고에서 재출고).
+    // 주문 정정 저장(품번·품명·수량). 미처리 건은 단순 정정, 출고완료 건은 재고까지 자동 보정
+    // (품번 변경: 잘못 나간 품목은 입고로 복원 + 올바른 품목을 새 수량으로 동일 창고에서 재출고,
+    //  수량만 변경: 차이만큼 추가 출고 또는 입고 복원).
     const submitCorrectPartNumber = async () => {
         if (!correctingOrder) return;
         const newPart = correctForm.partNumber.trim();
         const newName = correctForm.productName.trim();
+        const newQty = Number(correctForm.quantity);
         if (!newPart) {
             alert('품번을 입력해주세요.');
             return;
         }
-        if (newPart === correctingOrder.partNumber.trim() && newName === correctingOrder.productName.trim()) {
+        if (!Number.isInteger(newQty) || newQty < 1) {
+            alert('수량은 1 이상의 정수로 입력해주세요.');
+            return;
+        }
+        const oldPart = correctingOrder.partNumber.trim();
+        const oldQty = correctingOrder.quantity;
+        const partChanged = newPart !== oldPart;
+        const qtyChanged = newQty !== oldQty;
+        if (!partChanged && !qtyChanged && newName === correctingOrder.productName.trim()) {
             alert('변경된 내용이 없습니다.');
             return;
         }
 
         const isShipped = correctingOrder.status === '출고완료';
         const wh = correctingOrder.shippedWarehouse || HQ_NAME;
-        let newItem: Item | undefined;
-        let oldItem: Item | undefined;
+        const oldItem = items.find(i => i.partNumber.trim() === oldPart && (i.warehouse || HQ_NAME) === wh);
+        const newItem = items.find(i => i.partNumber.trim() === newPart && (i.warehouse || HQ_NAME) === wh);
+        const changeText = [
+            partChanged ? `품번 "${oldPart}" → "${newPart}"` : '',
+            qtyChanged ? `수량 ${oldQty} → ${newQty}` : '',
+        ].filter(Boolean).join(', ') || `품명 "${correctingOrder.productName}" → "${newName}"`;
 
-        if (isShipped) {
-            newItem = items.find(i => i.partNumber.trim() === newPart && (i.warehouse || HQ_NAME) === wh);
-            if (!newItem) {
-                alert(`정정할 품번 "${newPart}"이(가) "${wh}" 창고의 품목에 없습니다.\n먼저 자재 관리에서 해당 품목을 등록한 후 다시 시도해주세요.`);
+        if (isShipped && (partChanged || qtyChanged)) {
+            const target = partChanged ? newItem : oldItem;
+            if (!target) {
+                alert(`품번 "${newPart}"이(가) "${wh}" 창고의 품목에 없습니다.\n먼저 자재 관리에서 해당 품목을 등록한 후 다시 시도해주세요.`);
                 return;
             }
-            oldItem = items.find(i => i.partNumber.trim() === correctingOrder.partNumber.trim() && (i.warehouse || HQ_NAME) === wh);
-            if (!confirm(
-                `이미 출고완료된 주문입니다. 품번 정정 시 재고도 함께 보정됩니다.\n\n` +
-                `· ${wh}: ${oldItem ? oldItem.name : correctingOrder.partNumber} 재고 ${correctingOrder.quantity} 입고 복원\n` +
-                `· ${wh}: ${newItem.name} 재고 ${correctingOrder.quantity} 재출고\n\n` +
-                `진행하시겠습니까?`
-            )) return;
+            const stockLines = partChanged
+                ? `· ${wh}: ${oldItem ? oldItem.name : oldPart} 재고 ${oldQty} 입고 복원\n` +
+                  `· ${wh}: ${target.name} 재고 ${newQty} 재출고\n`
+                : newQty > oldQty
+                    ? `· ${wh}: ${target.name} 재고 ${newQty - oldQty} 추가 출고\n`
+                    : `· ${wh}: ${target.name} 재고 ${oldQty - newQty} 입고 복원\n`;
+            if (!confirm(`이미 출고완료된 주문입니다. ${changeText} 정정 시 재고도 함께 보정됩니다.\n\n${stockLines}\n진행하시겠습니까?`)) return;
         } else {
-            if (!confirm(`품번을 "${correctingOrder.partNumber}" → "${newPart}"(으)로 수정하시겠습니까?`)) return;
+            if (!confirm(`${changeText}(으)로 수정하시겠습니까?`)) return;
         }
 
         setLoading(true);
-        setBusyMsg('품번 수정 처리 중...');
+        setBusyMsg('주문 수정 처리 중...');
         setError(null);
         try {
-            if (isShipped && newItem) {
+            if (isShipped && (partChanged || qtyChanged)) {
                 const today = todayKst();
-                if (oldItem) {
+                const remark = `[주문수정] ${changeText}`;
+                if (partChanged) {
+                    if (oldItem) {
+                        await addTransaction({
+                            itemId: oldItem.id, itemName: oldItem.name, type: 'IN', quantity: oldQty,
+                            date: today, warehouse: wh, remarks: `${remark} — 오류 출고 재고 복원`,
+                        });
+                    }
                     await addTransaction({
-                        itemId: oldItem.id,
-                        itemName: oldItem.name,
-                        type: 'IN',
-                        quantity: correctingOrder.quantity,
-                        date: today,
-                        warehouse: wh,
-                        remarks: `[품번수정] 오류 출고 재고 복원 (${correctingOrder.partNumber} → ${newPart})`,
+                        itemId: newItem!.id, itemName: newItem!.name, type: 'OUT', quantity: newQty,
+                        date: today, target: correctingOrder.customerName, warehouse: wh, remarks: `${remark} — 정정 출고`,
+                    });
+                } else {
+                    const diff = newQty - oldQty;
+                    await addTransaction({
+                        itemId: oldItem!.id, itemName: oldItem!.name, type: diff > 0 ? 'OUT' : 'IN', quantity: Math.abs(diff),
+                        date: today, warehouse: wh, remarks: `${remark} — ${diff > 0 ? '추가 출고' : '재고 복원'}`,
+                        ...(diff > 0 ? { target: correctingOrder.customerName } : {}),
                     });
                 }
-                await addTransaction({
-                    itemId: newItem.id,
-                    itemName: newItem.name,
-                    type: 'OUT',
-                    quantity: correctingOrder.quantity,
-                    date: today,
-                    target: correctingOrder.customerName,
-                    warehouse: wh,
-                    remarks: `[품번수정] 정정 출고 (${correctingOrder.partNumber} → ${newPart})`,
-                });
             }
-            await updateOrder(correctingOrder.id, { partNumber: newPart, productName: newName });
+            // 수량이 바뀌면 업로드 원본 매출금액·부가세는 더 이상 맞지 않으므로 비워서 다운로드 시 다시 계산되게 함
+            await updateOrder(correctingOrder.id, {
+                partNumber: newPart, productName: newName, quantity: newQty,
+                ...(qtyChanged ? { salesAmount: undefined, vat: undefined } : {}),
+            });
             setCorrectingOrder(null);
             await loadData();
             setNotice(
-                `품번을 "${correctingOrder.partNumber}" → "${newPart}"(으)로 수정했습니다.` +
-                (isShipped ? ' 재고도 정정 반영되었습니다.' : '')
+                `${changeText}(으)로 수정했습니다.` +
+                (isShipped && (partChanged || qtyChanged) ? ' 재고도 정정 반영되었습니다.' : '')
             );
         } catch (err: any) {
-            setError(err.message || '품번 수정 중 오류가 발생했습니다.');
+            setError(err.message || '주문 수정 중 오류가 발생했습니다.');
         } finally {
             setLoading(false);
         }
@@ -886,7 +903,7 @@ export default function OrderRegisterPage() {
                                                     )}
                                                 </td>
                                                 <td className="px-3 py-3 text-right whitespace-nowrap">
-                                                    <button onClick={() => openCorrectModal(order)} className="p-1.5 text-gray-400 hover:text-blue-600 transition" title="품번 수정">
+                                                    <button onClick={() => openCorrectModal(order)} className="p-1.5 text-gray-400 hover:text-blue-600 transition" title="주문 수정 (품번·수량)">
                                                         <i className="ri-edit-2-line"></i>
                                                     </button>
                                                     <button onClick={() => handleDeleteOrder(order)} className="p-1.5 text-gray-300 hover:text-red-500 transition" title="삭제">
@@ -1053,11 +1070,11 @@ export default function OrderRegisterPage() {
                 </div>
             )}
 
-            {/* 품번 수정 모달 */}
+            {/* 주문 수정 모달 (품번·품명·수량) */}
             {correctingOrder && (
                 <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                     <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8 border border-gray-100">
-                        <h3 className="text-xl font-bold text-gray-800 mb-1">품번 수정</h3>
+                        <h3 className="text-xl font-bold text-gray-800 mb-1">주문 수정</h3>
                         <p className="text-sm text-gray-500 mb-5">
                             {correctingOrder.customerName} · 수량 {correctingOrder.quantity}
                             {correctingOrder.status === '출고완료' && (
@@ -1086,6 +1103,15 @@ export default function OrderRegisterPage() {
                             type="text"
                             value={correctForm.productName}
                             onChange={(e) => setCorrectForm(prev => ({ ...prev, productName: e.target.value }))}
+                            className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 mb-4"
+                        />
+                        <label className="block text-xs font-bold text-gray-500 mb-1">수량</label>
+                        <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={correctForm.quantity}
+                            onChange={(e) => setCorrectForm(prev => ({ ...prev, quantity: e.target.value }))}
                             className="w-full px-4 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 mb-6"
                         />
                         <div className="flex gap-3 justify-end">

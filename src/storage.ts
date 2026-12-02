@@ -737,6 +737,9 @@ export const updateOrder = async (id: string, updates: Partial<Order>): Promise<
     if (updates.productName !== undefined) spUpdates.ProductName = updates.productName;
     if (updates.quantity !== undefined) spUpdates.Quantity = String(updates.quantity);
     if (updates.salesUnitPrice !== undefined) spUpdates.SalesUnitPrice = String(updates.salesUnitPrice);
+    // 키가 있고 값이 undefined면 비움 (수량 변경 시 원본 금액 무효화)
+    if ('salesAmount' in updates) spUpdates.SalesAmount = updates.salesAmount !== undefined ? String(updates.salesAmount) : '';
+    if ('vat' in updates) spUpdates.Vat = updates.vat !== undefined ? String(updates.vat) : '';
     if (updates.paymentType !== undefined) spUpdates.PaymentType = updates.paymentType;
     if (updates.email !== undefined) spUpdates.Email = updates.email;
     if (updates.contact !== undefined) spUpdates.Contact = updates.contact;

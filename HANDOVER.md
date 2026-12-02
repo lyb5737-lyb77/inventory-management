@@ -114,7 +114,7 @@ git push origin main
 | (홈) | `/` | [HomePage.tsx](src/pages/HomePage.tsx) | 접근 가능한 메뉴 카드 표시 + 임대 계약 만료 임박 알림 |
 | `admin` | `/admin` | [AdminPage.tsx](src/pages/AdminPage.tsx) | 품목/제품그룹/창고/출고처/**권한**/**메일 설정** 관리 (탭 구성) |
 | `inventory` | `/inventory` | [InventoryPage.tsx](src/pages/InventoryPage.tsx) | 입·출고 처리, 재고 현황, 입출고 조회, 엑셀 다운로드, 인쇄 |
-| `order-register` | `/order-register` | [OrderRegisterPage.tsx](src/pages/OrderRegisterPage.tsx) | 비트몰 주문 등록(엑셀 업로드/개별 입력), 출고 처리, 품번 수정, 월 다운로드 |
+| `order-register` | `/order-register` | [OrderRegisterPage.tsx](src/pages/OrderRegisterPage.tsx) | 비트몰 주문 등록(엑셀 업로드/개별 입력), 출고 처리, 주문 수정(품번·수량), 월 다운로드 |
 | `outbound-request` | `/outbound-request` | [OutboundRequestPage.tsx](src/pages/OutboundRequestPage.tsx) | 창고 담당자에게 출고 요청 이메일 발송 + 거래 기록 |
 | `rental` | `/rental` | [RentalPage.tsx](src/pages/RentalPage.tsx) | 임대 현황/계약 관리, 엑셀 업로드/다운로드 |
 | `ip-management` | 외부 링크 | (홈 카드) | **IP 관리통제(NAC)**. 홈 카드를 누르면 `https://10.10.10.133:8765/map`(NAC 관리 콘솔)이 새 탭으로 열림. 같은 Microsoft 테넌트로 로그인하므로 브라우저에 로그인돼 있으면 자동 로그인됨 |
@@ -210,7 +210,10 @@ UI 페이지
 - `본사출고` — 안내 팝업(거래처·연락처·주소·품명·품번·금일날짜, "창고 출고바랍니다.")을 띄우고 확인하면 재고 차감 + 출고완료. 이메일은 보내지 않음.
 - `창고출고` — 비고 입력 후 창고 담당자에게 이메일 발송 + 재고 차감 + 출고완료.
 
-**품번 수정** — 주문 행의 연필 버튼. 미처리 건은 품번/품명만 정정하고, **출고완료 건은 잘못 나간 품목을 입고로 복원하고 올바른 품목을 같은 창고에서 재출고**하여 재고까지 보정함. 정정할 품번이 해당 창고에 없으면 중단.
+**주문 수정 (품번·품명·수량)** — 주문 행의 연필 버튼. 미처리 건은 값만 정정함. **출고완료 건은 재고까지 보정**함.
+  - 품번 변경 시 잘못 나간 품목을 기존 수량만큼 입고로 복원하고, 올바른 품목을 새 수량으로 같은 창고에서 재출고. 정정할 품번이 해당 창고에 없으면 중단.
+  - 수량만 변경 시 차이만큼 추가 출고하거나 입고로 복원.
+  - 수량을 바꾸면 업로드 원본 매출금액·부가세(`SalesAmount`, `Vat`)를 비워서 월 다운로드 때 다시 계산되게 함.
 
 **월 다운로드** — 해당 월 주문을 27열 ERP 양식(`public/order-template.xlsx`)으로 내려받음. 서식은 양식 파일을 그대로 불러와 데이터만 채우는 방식이라 폰트·색·열너비가 유지됨.
 - 고정값: 창고코드 `1000`, 장소코드 `1100`, 거래구분/과세구분/단가구분 `0`, 환종 `KRW`, 환율 `1`, 프로젝트코드 `3100`
