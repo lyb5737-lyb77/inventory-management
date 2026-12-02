@@ -287,6 +287,8 @@ export default function OrderRegisterPage() {
                     productName: r.productName,
                     quantity: r.quantity,
                     salesUnitPrice: r.salesUnitPrice,
+                    // 매출금액·부가세는 둘 다 있을 때만 원본 값으로 저장 (한쪽만 있으면 다운로드 시 계산)
+                    ...(r.salesAmount !== undefined && r.vat !== undefined ? { salesAmount: r.salesAmount, vat: r.vat } : {}),
                     paymentType: r.paymentType,
                     email: r.email,
                     contact: r.contact,

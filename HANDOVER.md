@@ -161,7 +161,8 @@ UI 페이지
 | siteAccountKeys | `SiteAccountKeys` | 업무 계정 암호화 키 (⚠️ 멤버만 읽기, 오프라인 백업 필수) |
 
 **리스트별 컬럼 메모**
-- `Orders` — Title(품번), OrderDate, CustomerCode, CustomerName, BizNumber, PartNumber, ProductName, Quantity, SalesUnitPrice, PaymentType, Email, Contact, Address, Status(미처리/출고완료), ShippedWarehouse, UploadBatch, Remarks
+- `Orders` — Title(품번), OrderDate, CustomerCode, CustomerName, BizNumber, PartNumber, ProductName, Quantity, SalesUnitPrice, SalesAmount, Vat, PaymentType, Email, Contact, Address, Status(미처리/출고완료), ShippedWarehouse, UploadBatch, Remarks
+  - `SalesAmount`(매출금액), `Vat`(부가세)는 업로드 엑셀 원본 값입니다(한 줄 텍스트). 월 다운로드는 이 값을 그대로 쓰고, 비어 있으면(기존·개별입력 주문) 부가세 포함 합계를 10원 단위로 맞춘 뒤 역산합니다. 비트몰은 포함가에서 부가세를 역산하므로 `수량×단가×10%` 반올림과 1원씩 다를 수 있습니다.
 - `AppSettings` — Title(설정 키, 현재 `emailjs`), Value(**여러 줄 텍스트**, JSON 문자열)
 - `SiteAccounts`, `SiteAccountKeys` — 컬럼과 권한 설정 방법은 [ACCOUNT_VAULT_PLAN.md](ACCOUNT_VAULT_PLAN.md) 14장 참고
 - `Customers` — 기존 컬럼에 더해 `OfficeNumber`(사업자번호), `CEO`(대표명), `MobilePhone`(핸드폰)을 사용. 사업자번호는 **숫자만** 저장·비교함.

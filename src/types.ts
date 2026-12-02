@@ -100,6 +100,8 @@ export interface Order {
     productName: string;      // 품명
     quantity: number;         // 수량 (엑셀의 출고수량)
     salesUnitPrice: number;   // 매출단가
+    salesAmount?: number;     // 매출금액 (업로드 원본 값, 없으면 다운로드 시 계산)
+    vat?: number;             // 부가세 (업로드 원본 값, 없으면 다운로드 시 계산)
     paymentType: string;      // 결제구분
     email: string;            // 이메일
     contact: string;          // 연락처

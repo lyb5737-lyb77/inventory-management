@@ -649,6 +649,8 @@ interface SharePointOrder {
     ProductName: string;
     Quantity: string;
     SalesUnitPrice: string;
+    SalesAmount?: string;     // 업로드 원본 매출금액
+    Vat?: string;             // 업로드 원본 부가세
     PaymentType: string;
     Email: string;
     Contact: string;
@@ -658,6 +660,13 @@ interface SharePointOrder {
     UploadBatch: string;
     Remarks: string;
 }
+
+// 빈 값은 undefined (값이 0인 경우와 구분)
+const optionalNumber = (v?: string): number | undefined => {
+    if (v === undefined || v === null || v === '') return undefined;
+    const n = Number(v);
+    return isNaN(n) ? undefined : n;
+};
 
 const mapSpOrder = (spOrder: SharePointOrder): Order => ({
     id: spOrder.id,
@@ -669,6 +678,8 @@ const mapSpOrder = (spOrder: SharePointOrder): Order => ({
     productName: spOrder.ProductName || '',
     quantity: parseInt(spOrder.Quantity) || 0,
     salesUnitPrice: parseInt(spOrder.SalesUnitPrice) || 0,
+    salesAmount: optionalNumber(spOrder.SalesAmount),
+    vat: optionalNumber(spOrder.Vat),
     paymentType: spOrder.PaymentType || '',
     email: spOrder.Email || '',
     contact: spOrder.Contact || '',
@@ -709,6 +720,8 @@ export const addOrder = async (order: Omit<Order, 'id'>): Promise<Order> => {
         UploadBatch: order.uploadBatch,
         Remarks: order.remarks,
     };
+    if (order.salesAmount !== undefined) data.SalesAmount = String(order.salesAmount);
+    if (order.vat !== undefined) data.Vat = String(order.vat);
 
     const spOrder = await createListItem<SharePointOrder>(sharePointConfig.listNames.orders, data);
     return mapSpOrder(spOrder);

@@ -14,6 +14,8 @@ export interface ParsedOrderRow {
     productName: string;      // 품명
     quantity: number;         // 출고수량
     salesUnitPrice: number;   // 매출단가
+    salesAmount?: number;     // 매출금액 (원본 값, 칸이 비어 있으면 없음)
+    vat?: number;             // 부가세 (원본 값, 칸이 비어 있으면 없음)
     paymentType: string;      // 결제구분
     email: string;            // 이메일주소
     contact: string;          // 연락처
@@ -25,6 +27,12 @@ const cellNum = (v: any): number => {
     if (v === undefined || v === null || v === '') return 0;
     const n = Number(String(v).replace(/,/g, '').trim());
     return isNaN(n) ? 0 : n;
+};
+// 빈 칸은 undefined (값이 0인 경우와 구분)
+const cellNumOrUndefined = (v: any): number | undefined => {
+    if (v === undefined || v === null || String(v).trim() === '') return undefined;
+    const n = Number(String(v).replace(/,/g, '').trim());
+    return isNaN(n) ? undefined : n;
 };
 
 // 엑셀 날짜 직렬값/문자 모두 YYYY-MM-DD 로 정규화
@@ -45,7 +53,7 @@ const normalizeDate = (v: any): string => {
 // 폰트/색상/열너비/번호서식 등을 100% 맞추기 위해, 양식 파일(public/order-template.xlsx)을
 // 그대로 불러와 데이터만 주입한다. (xlsx 무료판은 스타일 쓰기를 지원하지 않아 exceljs 사용)
 // 창고코드/장소코드/거래구분/과세구분/단가구분/환종/환율/프로젝트코드는 항상 고정값,
-// 재고수량은 출고수량과 동일, 매입단가/매입금액/마진은 공란, 매출금액/부가세/합계액은 자동 계산.
+// 재고수량은 출고수량과 동일, 매입단가/매입금액/마진은 공란, 매출금액/부가세는 업로드 원본 값(없으면 계산), 합계액은 둘의 합.
 const TEMPLATE_LAYOUT = {
     sheet: 'Worksheet',
     baseDateCell: 'C2', // 기준일 셀 (제목/기준일은 C열부터 병합)
@@ -65,6 +73,15 @@ const FIXED_COLS: Record<number, string> = {
     24: 'KRW',   // 환종
     25: '1',     // 환율
     26: '3100',  // 프로젝트코드
+};
+
+// 매출금액·부가세. 업로드 원본 값이 있으면 그대로 쓰고, 없으면(기존·개별입력 주문) 비트몰처럼
+// 부가세 포함 합계를 10원 단위로 맞춘 뒤 역산한다. 예) 25,455원 → 합계 28,000원, 부가세 2,545원
+const orderSalesFigures =(o: Order): { salesAmount: number; vat: number } => {
+    if (o.salesAmount !== undefined && o.vat !== undefined) return { salesAmount: o.salesAmount, vat: o.vat };
+    const salesAmount = o.quantity * o.salesUnitPrice;
+    const total = Math.round((salesAmount * 11) / 100) * 10; // 매출금액 × 1.1 을 10원 단위 반올림 (정수 연산)
+    return { salesAmount, vat: total - salesAmount };
 };
 
 export const exportOrdersExcel = async (orders: Order[], yearMonth: string, items: Item[] = []): Promise<void> => {
@@ -110,8 +127,7 @@ export const exportOrdersExcel = async (orders: Order[], yearMonth: string, item
     for (const o of monthly) {
         const purchaseUnit = purchasePriceByPart.get(o.partNumber.trim()) || 0; // 매입단가 = 품목 가격
         const purchaseAmount = o.quantity * purchaseUnit;                        // 매입금액 = 출고수량 × 매입단가
-        const salesAmount = o.quantity * o.salesUnitPrice;
-        const vat = Math.round(salesAmount * 0.1);
+        const { salesAmount, vat } = orderSalesFigures(o);
         const margin = salesAmount - purchaseAmount;                             // 마진 = 매출금액 − 매입금액
         // 1-based 열 순서대로 값 구성
         const values: (string | number | null)[] = [
@@ -140,8 +156,8 @@ export const exportOrdersExcel = async (orders: Order[], yearMonth: string, item
     const purchaseUnitOf = (o: Order) => purchasePriceByPart.get(o.partNumber.trim()) || 0;
     const sum = (sel: (o: Order) => number) => monthly.reduce((acc, o) => acc + sel(o), 0);
     const totalPurchase = sum(o => o.quantity * purchaseUnitOf(o));
-    const totalSales = sum(o => o.quantity * o.salesUnitPrice);
-    const totalVat = sum(o => Math.round(o.quantity * o.salesUnitPrice * 0.1));
+    const totalSales = sum(o => orderSalesFigures(o).salesAmount);
+    const totalVat = sum(o => orderSalesFigures(o).vat);
     const totalRow = ws.getRow(r);
     totalRow.height = 30;
     for (let c = 1; c <= cols; c++) totalRow.getCell(c).style = totalStyles[c];
@@ -291,6 +307,8 @@ export const readBitmallOrderExcel = (file: File): Promise<ParsedOrderRow[]> => 
                     productName: col('품명'),
                     quantity: col('출고수량', '수량'),
                     salesUnitPrice: col('매출단가'),
+                    salesAmount: col('매출금액'),
+                    vat: col('부가세'),
                     paymentType: col('결제구분'),
                     email: col('이메일주소', '이메일'),
                     contact: col('연락처'),
@@ -308,6 +326,8 @@ export const readBitmallOrderExcel = (file: File): Promise<ParsedOrderRow[]> => 
                         productName: cellStr(at(row, idx.productName)),
                         quantity: cellNum(at(row, idx.quantity)),
                         salesUnitPrice: cellNum(at(row, idx.salesUnitPrice)),
+                        salesAmount: cellNumOrUndefined(at(row, idx.salesAmount)),
+                        vat: cellNumOrUndefined(at(row, idx.vat)),
                         paymentType: cellStr(at(row, idx.paymentType)),
                         email: cellStr(at(row, idx.email)),
                         contact: cellStr(at(row, idx.contact)),
